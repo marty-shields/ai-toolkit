@@ -1,0 +1,17 @@
+name: Check sync
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check core/adapter sync
+        run: bash scripts/check-sync.sh
+      - name: Test the drift guard
+        run: bash scripts/test-check-sync.sh

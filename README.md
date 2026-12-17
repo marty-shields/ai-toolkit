@@ -15,7 +15,7 @@ To try it from a local clone: `claude plugin marketplace add /path/to/ai-toolkit
 | [factory](plugins/factory/README.md) | Plan file to pull request: implement with tests, four parallel reviews, verify, auto-resolve sourced open items, PR with a question list; `/factory:epic` runs a whole epic on one branch |
 
 ## Tools
-- [`tools/usage-report.py`](tools/usage-report.py): sums tokens and shows a per-agent timeline and peak context for a Claude Code session and its subagents.
+- [`tools/usage-report.py`](tools/usage-report.py): sums tokens and shows a per-agent timeline and peak context for a Claude Code session and its subagents. **Claude-only: no OpenCode equivalent.**
 
 ## Licence
 [MIT](LICENSE).
