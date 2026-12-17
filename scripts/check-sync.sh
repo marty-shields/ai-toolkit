@@ -4,11 +4,16 @@
 # Fails (exit 1, with a clear message for every failed check) when:
 #   1. core/factory/report-format.md differs from plugins/factory/skills/build/report-format.md
 #   2. core/factory/plan-template.md differs from plugins/factory/skills/build/plan-template.md
-#   3. the adapter is missing any of the 8 stage agents or its report-format.md
+#   3. the adapter is missing any of the 8 stage agents or its report-format.md, and
+#      each adapter agent's body (after its YAML frontmatter) is byte-identical to
+#      core/factory/agents/<name>.body.md
 #   4. the guard patterns in plugins/factory/hooks/guard_slow_checks.py and
 #      adapters/opencode/plugins/factory-guard.js disagree with core/factory/policy/slow-checks.json
 #   5. any file under adapters/opencode/ carries a Claude-specific harness reference
 #      (and the build/epic commands must mention .worktrees/ and never .claude/worktrees/)
+#      — note: the two byte-identical templates (skills/factory-build/report-format.md and
+#      plan-template.md) are excluded from the tool-name bans, because they must stay
+#      byte-identical to the Claude plugin copies, which carry Claude phrasing in that one section
 #   6. the OpenCode plugin does not default-export an object with a non-empty stable id and a setup()
 #   7. tools/usage-report.py is not marked Claude-only (docstring + README Tools section)
 #
@@ -50,7 +55,7 @@ for name in ("report-format.md", "plan-template.md"):
     except OSError as e:
         fail(f"cannot read the {name} pair: {e}")
 
-# --- check 3: adapter completeness
+# --- check 3: adapter completeness + body parity
 AGENTS = ["implementer", "verifier", "review-quality", "review-tests",
           "review-requirements", "review-security", "resolver", "pr-opener"]
 for a in AGENTS:
@@ -62,6 +67,21 @@ if not report_format.exists():
     fail("adapters/opencode/skills/factory-build/report-format.md is missing")
 elif not report_format.read_text(encoding="utf-8").strip():
     fail("adapters/opencode/skills/factory-build/report-format.md is empty")
+
+# --- check 3b: adapter agent bodies must match the neutral core bodies byte-for-byte
+for a in AGENTS:
+    adapter = ROOT / "adapters/opencode/agents/factory" / f"{a}.md"
+    core = ROOT / "core/factory/agents" / f"{a}.body.md"
+    if not adapter.exists() or not core.exists():
+        continue  # existence problems are already reported above
+    text = adapter.read_text(encoding="utf-8", errors="strict")
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.S)
+    if not m:
+        fail(f"adapters/opencode/agents/factory/{a}.md has no YAML frontmatter")
+        continue
+    body = text[m.end():]
+    if body != core.read_text(encoding="utf-8", errors="strict"):
+        fail(f"adapters/opencode/agents/factory/{a}.md body differs from core/factory/agents/{a}.body.md")
 
 # --- check 4: guard pattern parity (fail safe)
 policy_path = ROOT / "core/factory/policy/slow-checks.json"
@@ -259,9 +279,22 @@ if policy is not None:
             fail("check 4 (guard parity): the policy's agent_prefixes must be {\"factory:\", \"factory/\"}")
 
 # --- check 5: leakage
+# Hard harness-path/command references (word-boundary irrelevant, stripped of CLAUDE.md).
 BANNED = [".claude/", ".claude/worktrees/", "claude -p", "EnterWorktree", "ExitWorktree",
           "TaskStop", "SendMessage", "AskUserQuestion", "~/.claude", "hooks.json",
           "PreToolUse", "/code-review", "/security-review", "claude", "Claude"]
+# Unambiguous Claude-only tool names. Case-sensitive on purpose: the neutral bodies
+# use "Read"/"Write"/"Edit" as sentence-initial verbs, which are always legal, so
+# only unambiguous names (capitalized camelCase tool ids, "Bash", "Bash tool") are banned.
+TOOL_BANS = ["Bash tool", "Bash", "Agent", "Skill", "Grep", "Glob", "NotebookEdit",
+             "TodoWrite", "ToolSearch", "TaskCreate", "TaskUpdate", "WebFetch",
+             "WebSearch", "TaskStop", "SendMessage", "AskUserQuestion",
+             "EnterWorktree", "ExitWorktree"]
+# The two byte-identical template files are exempt from the tool-name bans: they must
+# stay byte-identical to the Claude plugin copies, which carry that one Claude-flavored
+# section (report-format.md line 16). They are still scanned for the hard bans.
+PINNED_TEMPLATES = {"skills/factory-build/report-format.md",
+                    "skills/factory-build/plan-template.md"}
 
 adapter_dir = ROOT / "adapters/opencode"
 leaked = 0
@@ -272,12 +305,23 @@ for p in sorted(adapter_dir.rglob("*")):
         except OSError as e:
             fail(f"check 5 (leakage): cannot read {p.relative_to(ROOT)}: {e}")
             continue
+        rel = p.relative_to(adapter_dir).as_posix()
+        pinned = rel in PINNED_TEMPLATES
         # whitelisted repo guidance filename
         text_stripped = re.sub(r"CLAUDE\.md", "", text, flags=re.I)
-        for r in re.finditer(r".", text_stripped):
-            pass  # placeholder to keep re referenced
+        reported = False
         for banned in BANNED:
             m = re.search(re.escape(banned), text_stripped, re.I)
+            if m:
+                line_no = text_stripped.count("\n", 0, m.start()) + 1
+                fail(f"check 5 (leakage): {p.relative_to(ROOT)}:{line_no} contains banned reference \"{banned}\"")
+                leaked += 1
+                reported = True
+                break
+        if reported or pinned:
+            continue  # one failure per file; pinned templates are exempt from tool-name bans
+        for banned in TOOL_BANS:
+            m = re.search(r"(?<![A-Za-z0-9_])" + re.escape(banned) + r"(?![A-Za-z0-9_])", text_stripped)
             if m:
                 line_no = text_stripped.count("\n", 0, m.start()) + 1
                 fail(f"check 5 (leakage): {p.relative_to(ROOT)}:{line_no} contains banned reference \"{banned}\"")

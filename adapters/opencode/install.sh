@@ -1,13 +1,37 @@
 #!/usr/bin/env bash
 # Install the factory adapter into the OpenCode config directory.
-# Idempotent: run it as many times as you like; it only overwrites the files
-# this adapter owns and never touches anything else.
+# Idempotent: existing files that are byte-identical are reported as unchanged;
+# files that differ are skipped and reported, never silently overwritten.
 #
 # Usage: bash adapters/opencode/install.sh
+#        OPENCODE_CONFIG_DIR=/path/to/config bash adapters/opencode/install.sh
 set -euo pipefail
 
 ADAPTER_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
+
+die() { echo "install: error: $*" >&2; exit 1; }
+
+# --- validate the destination -------------------------------------------------
+# Expand a leading ~ for portability, then resolve the absolute path.
+case "$DEST" in
+  "~")     DEST="$HOME" ;;
+  "~/"*)   DEST="$HOME/${DEST#~/}" ;;
+  "~"*)    DEST="$HOME${DEST#~}" ;;
+esac
+DEST="$(readlink -m -- "$DEST" 2>/dev/null)" || die "cannot resolve destination: ${OPENCODE_CONFIG_DIR:-$DEST}"
+
+[ -d "$DEST" ] || [ ! -e "$DEST" ] || die "destination is a file, not a directory: $DEST"
+[ "$DEST" != "/" ]                 || die "refusing to install into /"
+[ "$DEST" != "$HOME" ]             || die "refusing to install into the home directory (use ~/.config/opencode)"
+REPO_ROOT="$(cd -- "$ADAPTER_DIR/../.." && pwd)"
+[ "$DEST" != "$REPO_ROOT" ]        || die "refusing to install into the repository root"
+
+if [ -e "$DEST" ] && [ ! -w "$DEST" ]; then
+  die "destination is not writable: $DEST"
+fi
+PARENT="$(dirname -- "$DEST")"
+[ -e "$PARENT" ] && [ ! -w "$PARENT" ] && die "parent directory is not writable: $PARENT"
 
 AGENTS_DIR="$DEST/agents/factory"
 COMMANDS_DIR="$DEST/commands"
@@ -16,32 +40,65 @@ PLUGINS_DIR="$DEST/plugins"
 
 mkdir -p "$AGENTS_DIR" "$COMMANDS_DIR" "$SKILL_DIR" "$PLUGINS_DIR"
 
+# --- copy with warn-and-skip ---------------------------------------------------
+# copy_file: 0 installed, 2 unchanged (identical), 1 skipped (differs).
 installed=()
+unchanged=()
+kept=()
 
-# Stage agents (all live in the adapter's agents/factory/).
+copy_file() {
+  local src="$1" dest="$2" label="$3"
+  local is_link
+  [[ -L "$src" ]] && is_link=1 || is_link=0
+  if [ -L "$dest" ] || [ -f "$dest" ]; then
+    if cmp -s "$src" "$dest"; then
+      unchanged+=("$label")
+      return 2
+    fi
+    kept+=("$label")
+    return 1
+  fi
+  if [ "$is_link" = 1 ]; then
+    cp -Lf "$src" "$dest"             # dereference the shared core into a real file
+  else
+    cp -f "$src" "$dest"
+  fi
+  installed+=("$label")
+  return 0
+}
+
 for f in "$ADAPTER_DIR"/agents/factory/*.md; do
-  cp -f "$f" "$AGENTS_DIR/"
-  installed+=("agents/factory/$(basename -- "$f")")
+  [ -e "$f" ] || continue
+  copy_file "$f" "$AGENTS_DIR/$(basename -- "$f")" "agents/factory/$(basename -- "$f")" || true
 done
 
-# Commands.
 for f in "$ADAPTER_DIR"/commands/*.md; do
-  cp -f "$f" "$COMMANDS_DIR/"
-  installed+=("commands/$(basename -- "$f")")
+  [ -e "$f" ] || continue
+  copy_file "$f" "$COMMANDS_DIR/$(basename -- "$f")" "commands/$(basename -- "$f")" || true
 done
 
-# Skill files. report-format.md and plan-template.md are symlinks into the
-# shared core; dereference them into real files on copy.
 for f in "$ADAPTER_DIR"/skills/factory-build/*; do
-  cp -Lf "$f" "$SKILL_DIR/"
-  installed+=("skills/factory-build/$(basename -- "$f")")
+  [ -e "$f" ] || continue
+  copy_file "$f" "$SKILL_DIR/$(basename -- "$f")" "skills/factory-build/$(basename -- "$f")" || true
 done
 
-# Guard plugin (self-contained, embedded patterns).
-cp -f "$ADAPTER_DIR/plugins/factory-guard.js" "$PLUGINS_DIR/factory-guard.js"
-installed+=("plugins/factory-guard.js")
+copy_file "$ADAPTER_DIR/plugins/factory-guard.js" "$PLUGINS_DIR/factory-guard.js" "plugins/factory-guard.js" || true
 
+# --- report --------------------------------------------------------------------
 printf 'Installed the factory adapter into %s:\n' "$DEST"
 for p in "${installed[@]}"; do
-  printf '  %s\n' "$p"
+  printf '  installed: %s\n' "$p"
 done
+for p in "${unchanged[@]}"; do
+  printf '  unchanged: %s\n' "$p"
+done
+for p in "${kept[@]}"; do
+  printf '  kept (content differs from the adapter): %s\n' "$p"
+done
+
+if [ "${#kept[@]}" -gt 0 ]; then
+  echo
+  echo "Some files were kept because the content differs from the adapter."
+  echo "If you want the adapter to take over, remove those files and re-run."
+  exit 1
+fi

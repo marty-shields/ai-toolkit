@@ -29,6 +29,7 @@ Run an epic (a GitHub issue with sub-issues) as a series of factory builds on on
 ## Run note to give every task agent
 "Create your worktree under the repo root's `.worktrees/` (the folder holding the bare repo, otherwise the main work tree) with `git worktree add`. Move between folders only with the shell `cd` and absolute paths."
 "Defer the slow verification to the epic PR's CI: the final verify runs only the fast parts (build, unit tests, screenshots, API calls, final checks)." Leave this note out only if the epic's run notes ask for per-task E2E.
+"Fix pass is dispatched, never inline: merge findings, launch ONE `factory/implementer` subagent with the whole merged list in a single brief, collect the report and commit — never apply findings inline, read/edit code or run checks yourself for the fix pass."
 "Close every agent you start: keep each stage agent's identity, reuse it only to continue the SAME stage, and never start a duplicate of a stage that is still running. If you are resumed after an interruption, stop any agent left over from before that you are not about to use, and re-run only the stage that did not report. Before your final report, list the agents you started and confirm none are left idle."
 
 ## Interruptions and pauses

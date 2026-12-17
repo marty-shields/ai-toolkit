@@ -41,5 +41,6 @@ Do not ask the user anything mid-epic. Each task's open items live in the epic P
 - **E2E only at the epic PR's CI.** Each task's final verify runs only the fast checks; the slow E2E runs once on the epic PR's CI. The epic's run notes can ask for per-task E2E instead.
 - **One task at a time for overlapping work.** Tasks that touch the same files run sequentially. Independent ones may run in parallel.
 - **Cleanup.** After each task: worktree and branches removed, agents reported, only the task's own processes stopped.
+- **Fix pass is dispatched, never inline.** Tasks run the build flow, whose fix passes (reviews and final-verify) are one implementer dispatch carrying the merged findings in a single brief, never inline work by the builder.
 - **Never merge the epic PR or the default branch.**
 - **Worktrees under `.worktrees/`**, never elsewhere.
