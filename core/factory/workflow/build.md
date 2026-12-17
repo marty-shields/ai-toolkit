@@ -2,6 +2,8 @@
 
 Harness-neutral spec for the factory's plan-to-pull-request flow. The harness provides the subagent/launch, question/ask and shell primitives; this spec describes the stages, the guarantees and the rules every run keeps.
 
+**The role of the main agent is an orchestrator — never a worker.** Every stage this spec names (implement, the four reviews, the fix pass, the final verify, resolve, PR) is dispatched as a subagent. The orchestrator never reads, edits, runs code or performs stage work on a stage's behalf — if it finds itself about to do stage work inline, it stops and dispatches the stage instead. Its own work is orchestration only: preflight (plan, repo facts, worktree, commit identity), the commits around the implement and fix-pass stages, and the question round.
+
 ## Stages
 1. **Preflight.** Read the plan; decide feature vs change/bug fix. If the plan exceeds the size guide (more than 5 production files, or core logic plus UI screens), add "plan is larger than the size guide; consider splitting" to the question list and carry on. If the plan has no "Seams and a test per requirement" table, the implementer picks the seams and records them.
    - Locate the repo (or, in a bare-repo layout, the folder holding the bare repo) and fetch the default branch. Record the repo root as the folder that holds the bare repo, or the main work tree in a normal clone.
@@ -23,6 +25,7 @@ Tell the caller in a few lines: the PR link, what each stage found and fixed, an
 - **No sleep polling; one verify tier runs once.** While working, stages run only the named tests for the code they change. The implementer records one build+full-unit baseline; reviewers are read-only and never run the full suite or E2E. The verifier is the only stage that runs E2E/emulator, and it runs them once.
 - **E2E only at the final verify.** The guard mechanism blocks E2E/emulator commands inside every factory worker agent except the verifier (see the policy file and the harness guard). In an epic, each task's final verify runs only the fast checks and the slow E2E runs once on the epic PR's CI.
 - **No silent skips.** A review counts as run only when its report names the checks it ran and what they returned. If one fails to run, the builder fixes the cause and re-runs it once; if it still fails, the PR says "REVIEW DID NOT RUN".
+- **The main agent never does stage work.** Every stage is dispatched as a subagent; the orchestrator merges, dispatches, collects the report and commits, and never reads, edits, runs code or reviews on a stage's behalf. If it catches itself about to do stage work inline, it stops and dispatches instead.
 - **Fix pass is a dispatch, never inline.** The builder merges findings, launches the implementer stage once with the whole list in one brief, collects the report and commits. It never applies findings inline, writes code, or runs checks itself for the fix pass.
 - **Commit identity.** The repo's git config, else the newest non-bot author on the default branch, noted in the question list. Git config is never changed.
 - **Worktrees under `.worktrees/`.** The factory creates worktrees under the repo root's `.worktrees/` folder, never elsewhere.

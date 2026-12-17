@@ -2,6 +2,8 @@
 
 Harness-neutral spec for running a whole epic (a GitHub issue with sub-issues) as a series of factory builds on one epic branch. The harness provides the subagent/launch, question/ask and shell primitives; this spec describes the stages, the guarantees and the rules every epic run keeps.
 
+**The role of the main agent is an orchestrator — never a worker.** Every task runs as a subagent that invokes the build flow, and every stage the build flow names runs inside that task's dispatch. The epic main agent never does task work itself — never implements, reviews, fixes, verifies, resolves or opens a PR. If it finds itself about to do task work inline, it stops and dispatches instead. Its own work is orchestration only: the epic branch, the plan files, the acceptance comment, the CI watch, the task merge, the epic PR, the issue close, the question rounds and the cleanup.
+
 ## Setup
 1. Read the epic issue and every sub-issue, plus the repo's guidance files and CI workflows once. From them, write the **repo facts** block once (the format the build workflow's Preflight describes), including the commands and the environment workarounds the repo documents. Pass it to each task's brief as run notes so the build skips its own discovery. Do not hard-code them here.
 2. Create the epic branch (`epic/<name>`) off the default branch and push it. If a worktree is needed for it, put it under the repo root's `.worktrees/` too. Open a **draft** epic PR into the default branch. Its body has Summary, Status, Sub-issues (a checklist) and Open questions.
@@ -41,6 +43,7 @@ Do not ask the user anything mid-epic. Each task's open items live in the epic P
 - **E2E only at the epic PR's CI.** Each task's final verify runs only the fast checks; the slow E2E runs once on the epic PR's CI. The epic's run notes can ask for per-task E2E instead.
 - **One task at a time for overlapping work.** Tasks that touch the same files run sequentially. Independent ones may run in parallel.
 - **Cleanup.** After each task: worktree and branches removed, agents reported, only the task's own processes stopped.
+- **The main agent never does task work.** Every task runs as a subagent and every stage the build flow names runs inside that task's dispatch; the epic main agent never implements, reviews, fixes, verifies, resolves or opens a PR itself. If it catches itself about to do task work inline, it stops and dispatches instead.
 - **Fix pass is dispatched, never inline.** Tasks run the build flow, whose fix passes (reviews and final-verify) are one implementer dispatch carrying the merged findings in a single brief, never inline work by the builder.
 - **Never merge the epic PR or the default branch.**
 - **Worktrees under `.worktrees/`**, never elsewhere.

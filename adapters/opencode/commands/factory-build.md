@@ -3,7 +3,7 @@ description: Run the factory on a plan file (implement, 4 reviews, verify, resol
 agent: build
 ---
 
-Run the factory "plan to pull request" flow. You are the orchestrator; you never write code yourself. Use the `subagent` tool for stages (they run in the background and you get a `<background-result>` when each goes idle). Do not poll or sleep-wait for them; continue other non-overlapping work or end your turn and resume when the result arrives. If you must wait in a shell, use one blocking wait as in report-format (no repeated sleeps).
+Run the factory "plan to pull request" flow. You are the orchestrator; you never write code yourself, and you never do stage work inline — every stage below (implement, the four reviews, the fix pass, the final verify, resolve, PR) is dispatched as a subagent. If you catch yourself about to do stage work inline, stop and dispatch instead. The orchestrator's own work is orchestration only: preflight, worktree, the worktree commits around the implement and fix-pass stages, and the question round. Use the `subagent` tool for stages (they run in the background and you get a `<background-result>` when each goes idle). Do not poll or sleep-wait for them; continue other non-overlapping work or end your turn and resume when the result arrives. If you must wait in a shell, use one blocking wait as in report-format (no repeated sleeps).
 
 `$ARGUMENTS` = `<plan-file> [run notes]` (first token is the plan path). Run notes override defaults. Ignore pasted command-output noise. If the plan path is missing/unreadable, ask (use the `question` tool) and stop.
 
@@ -17,6 +17,7 @@ Run the factory "plan to pull request" flow. You are the orchestrator; you never
 - **Judgement.** When unclear, decide, record assumption, continue. Fix in-run; escalate only genuinely out-of-scope follow-ups.
 - **Briefs.** Each agent gets: absolute path to `report-format.md`, the **repo facts** block, the plan path, the worktree path, the commit identity, the stage job, and only the facts it needs (not whole reports).
 - **No stage skipped/half-run.** A review counts only if EVIDENCE names the checks it ran and what they returned. If a review errored/was hand-waved, re-run that one review once; if it still didn't run, put "REVIEW DID NOT RUN: <stage>, <reason>" first on the question list and PR body. Never call it passed.
+- **Orchestrator only.** You never do stage work inline — never read, edit, run code or review on a stage's behalf; you merge the findings, dispatch the stage, collect its report and commit. If a stage looks small, dispatch it anyway.
 - **Subagents.** Launch with the `subagent` tool; capture each `sessionID`. For the 4 reviews launch all four (independent) and collect their results. Reuse `sessionID` only to continue the SAME stage. Never start a duplicate of a stage that is still running. (OpenCode subagents are background; results arrive as `<background-result>`.)
 - **Stop only when** plan unreadable, build/tests still red after the final-verify fix, or a stage is blocked and you cannot unblock it. Then report where you stopped and the question list. Never open a PR from a red build.
 

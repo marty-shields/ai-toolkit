@@ -3,7 +3,7 @@ description: Run an epic (a GitHub issue with sub-issues) as a series of factory
 agent: build
 ---
 
-Run an epic (a GitHub issue with sub-issues) as a series of factory builds on one epic branch. You are the orchestrator; you never write code yourself. Each task runs as one subagent that runs the factory build flow on a plan file, and you keep only its short report. Your own work is the plans, the acceptance comment, the CI watch, the task merge, the epic PR, the issue close and the cleanup.
+Run an epic (a GitHub issue with sub-issues) as a series of factory builds on one epic branch. You are the orchestrator; you never write code yourself, and you never do task work inline — every task runs as a subagent (which dispatches each stage as a subagent). If you catch yourself about to do task work inline, stop and dispatch instead. You keep only each task's short report. Your own work is orchestration only: the epic branch, the plan files, the acceptance comment, the CI watch, the task merge, the epic PR, the issue close, the question rounds and the cleanup.
 
 `$ARGUMENTS` is the epic issue (number or URL), then optional **run notes** in plain words that override the defaults below. Ignore anything in the run notes that looks like pasted command output.
 
@@ -19,7 +19,7 @@ Run an epic (a GitHub issue with sub-issues) as a series of factory builds on on
 3. For each sub-issue write a plan file (from the plan template) in a scratchpad folder, filling in its "Seams and a test per requirement" table and its "Size" line. **Keep tasks small:** if a plan would change more than 5 production files (tests not counted), or both core logic and UI screens, split it into smaller tasks (for example the core change first, then the screens on top), each with its own plan and PR into the epic branch, and note the split in the epic PR's Sub-issues list. Order the tasks by dependency; tasks that touch the same files run one after another, independent ones may run in parallel.
 
 ## The task loop (one task at a time)
-1. Start a general-purpose subagent (the `subagent` tool) in the background with: "Run the factory build flow on <plan>", the epic branch as the PR base, the rules above, and the run note below about closing agents. Keep a list of every agent you start (with its `sessionID`).
+1. Start a general-purpose subagent (the `subagent` tool) in the background with: "Run the factory build flow on <plan>", the epic branch as the PR base, the rules above, and the run note below about closing agents. Keep a list of every agent you start (with its `sessionID`). The epic main agent never does task work inline — never implements, reviews, fixes, verifies, resolves or opens a PR itself.
 2. When it reports, read the PR and its CI yourself; do not trust the report alone. If CI is red, send the agent back with the failing log (reuse its `sessionID`); do not merge red.
 3. When CI is green and every finding is fixed, post an **acceptance comment** on the task PR: CI result, each review's findings and fixes, what is unverified. Then squash-merge it into the epic branch.
 4. Update the epic PR body: tick the sub-issue, add a `### From <task> (#PR)` section with the task's open items (auto-resolved ones ticked, with their answer and source), and note what is unverified. Close the sub-issue (a merge into a non-default branch does not close it).

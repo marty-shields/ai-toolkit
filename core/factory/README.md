@@ -13,7 +13,7 @@ This is the single source of truth the harness adapters render. The agent bodies
 ## Contract
 - Stage names (8): `implementer`, `verifier`, `review-quality`, `review-tests`, `review-requirements`, `review-security`, `resolver`, `pr-opener`.
 - Every agent ends with a report in `report-format.md`.
-- Guarantees: no sleep polling; one verify tier runs once; E2E/emulator only at the final verify (enforced by the harness guard); no silent skips (a review that did not run says so in the PR); the combined fix pass is dispatched as an implementer stage with the merged findings in one brief and never applied inline by the builder; a question list is kept and asked only in the question round after the PR is open.
+- Guarantees: no sleep polling; one verify tier runs once; E2E/emulator only at the final verify (enforced by the harness guard); no silent skips (a review that did not run says so in the PR); the combined fix pass is dispatched as an implementer stage with the merged findings in one brief and never applied inline by the builder; the orchestrator never does stage work — every stage is dispatched as a subagent, and the main agent's own work is orchestration only; a question list is kept and asked only in the question round after the PR is open.
 - Pre-flight and guarantees are harness-neutral; harness-specific mechanics (subagents, backgrounding, questions, guard) live in the adapters.
 
 ## Keeping it in sync
