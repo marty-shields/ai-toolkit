@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Sum tokens and show a timeline for one Claude Code session and its subagents.
 
+Claude-only: no OpenCode equivalent.
+
 Usage: python3 -I usage-report.py <session path without .jsonl> [-v]
   e.g.  ~/.claude/projects/<project-dir>/<session-id>
 

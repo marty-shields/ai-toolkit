@@ -1,0 +1,66 @@
+{
+  "allowed": [
+    "factory:verifier",
+    "factory/verifier"
+  ],
+  "agent_prefixes": [
+    "factory:",
+    "factory/"
+  ],
+  "readers": [
+    "grep",
+    "egrep",
+    "rg",
+    "cat",
+    "tail",
+    "head",
+    "less",
+    "ls",
+    "find",
+    "sed",
+    "awk",
+    "echo",
+    "printf",
+    "wc",
+    "test",
+    "[",
+    "stat",
+    "git",
+    "gh",
+    "cd",
+    "pgrep"
+  ],
+  "prefixes": [
+    "nohup",
+    "time",
+    "timeout",
+    "env",
+    "exec",
+    "command",
+    "sudo",
+    "xvfb-run",
+    "flock"
+  ],
+  "not_a_run": {
+    "pattern": "check|lint|list|--list-tests|--collect-only|--dry-run",
+    "flags": "i"
+  },
+  "slow": [
+    {
+      "pattern": "(^|/)[\\w.-]*e2e[\\w.-]*\\.(sh|ps1)\\b",
+      "flags": "i"
+    },
+    {
+      "pattern": "^(emulator|adb|avdmanager)\\b",
+      "flags": ""
+    },
+    {
+      "pattern": "\\bplaywright\\s+test\\b|\\bcypress\\s+run\\b|\\bmaestro\\s+test\\b|\\bdetox\\s+test\\b",
+      "flags": ""
+    },
+    {
+      "pattern": "^(dotnet\\s+test|npm|npx|yarn|pnpm|pytest|python3?\\s+-m\\s+pytest|\\S*gradlew|mvn|go\\s+test)\\b.*e2e",
+      "flags": "i"
+    }
+  ]
+}
