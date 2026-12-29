@@ -332,7 +332,10 @@ async function runStage(
 		return { agent: agent.name, status: "aborted", exitCode: null, output: "Stage was aborted before starting." };
 	}
 
-	const args: string[] = ["-p", "--no-session"];
+	// Keep a session per stage (no --no-session): the child writes a full, live,
+	// resumable session log under its cwd's session dir, so progress can be tailed
+	// or read while the stage runs. --name makes it identifiable.
+	const args: string[] = ["-p", "--name", agent.name];
 	const model = agent.model ?? defaults.model;
 	if (model) args.push("--model", model);
 	if (!agent.model && defaults.thinkingLevel) args.push("--thinking", defaults.thinkingLevel);
