@@ -15,6 +15,7 @@ The prompt is a seed, not a spec. Assume nothing. Before writing anything, inter
 
 Rules:
 - Ask questions in rounds with the `question` tool: 3–6 questions per round, each with concrete options plus "type your own" where possible. Round order: broadest/most decision-shaping first.
+- In a headless run, or any unattended run where no real user is there to answer: stop and say that planning needs an interactive session. Never guess answers and never write the plan.
 - Keep grilling until EVERY one of these is settled with an explicit user answer:
   1. **Goal & why** — the problem being solved, who it is for, what success looks like.
   2. **Scope** — exactly what is in, what is explicitly out (non-goals).
