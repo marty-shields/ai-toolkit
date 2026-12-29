@@ -1,0 +1,1 @@
+../../../../core/factory/report-format.md

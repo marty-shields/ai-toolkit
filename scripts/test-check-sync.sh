@@ -20,6 +20,13 @@
 #   (o) README.md loses its ## Tools section                -> fail
 #   (p) the adapter leaks a Bash tool reference             -> fail
 #   (q) install.sh installs into a temp config dir          -> pass (and idempotent)
+#   (r) the Pi adapter is missing a stage agent             -> fail
+#   (s) a Pi agent body drifts from the core body           -> fail
+#   (t) the Pi guard policy drifts                          -> fail
+#   (u) the Pi extension drops its default export           -> fail
+#   (v) the Pi adapter leaks an OpenCode reference          -> fail
+#   (w) a Pi prompt forgets to mention .worktrees/          -> fail
+#   (x) the Pi install.sh installs into a temp agent dir    -> pass (and idempotent)
 #
 # Exits nonzero if any assertion fails. Usage: bash scripts/test-check-sync.sh
 set -uo pipefail
@@ -168,7 +175,7 @@ python3 - "$fixture/tools/usage-report.py" <<'FIXTURE_PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-marker = "Claude-only: no OpenCode equivalent"
+marker = "Claude-only: no OpenCode or Pi equivalent"
 assert marker in s
 s = s.replace(marker, "An unrelated note")
 open(p, "w").write(s)
@@ -215,6 +222,70 @@ if out="$(OPENCODE_CONFIG_DIR="$fixture_install" bash "$REPO/adapters/opencode/i
   fi
 else
   fail "(q) install.sh exited nonzero on a clean temp dir: $out"
+fi
+
+# --- (r) Pi adapter missing a stage agent
+printf 'test-check-sync: (r) missing Pi agent fails\n'
+fixture="$(make_fixture)"
+rm "$fixture/adapters/pi/agents/factory-resolver.md"
+expect_fail "(r) missing Pi agent is caught" "adapters/pi/agents/factory-resolver.md is missing" "$fixture"
+
+# --- (s) Pi agent body drifts from core
+printf 'test-check-sync: (s) drifted Pi agent body fails\n'
+fixture="$(make_fixture)"
+printf '\ndrift\n' >> "$fixture/adapters/pi/agents/factory-resolver.md"
+expect_fail "(s) drifted Pi agent body is caught" "adapters/pi/agents/factory-resolver.md body differs from core/factory/agents/resolver.body.md" "$fixture"
+
+# --- (t) Pi guard policy drifts
+printf 'test-check-sync: (t) Pi guard policy drift fails\n'
+fixture="$(make_fixture)"
+sed -i 's/"git",//' "$fixture/adapters/pi/extensions/factory.ts"
+expect_fail "(t) Pi guard policy drift is caught" "READERS in adapters/pi/extensions/factory.ts differ" "$fixture"
+
+# --- (u) Pi extension drops its default export
+printf 'test-check-sync: (u) Pi extension missing default export fails\n'
+fixture="$(make_fixture)"
+sed -i '/^export default function factory/d' "$fixture/adapters/pi/extensions/factory.ts"
+expect_fail "(u) Pi extension missing default export is caught" "must default-export a function" "$fixture"
+
+# --- (v) Pi adapter leaks an OpenCode reference
+printf 'test-check-sync: (v) OpenCode leakage in the Pi adapter fails\n'
+fixture="$(make_fixture)"
+printf '\nSee the OpenCode adapter for comparison.\n' >> "$fixture/adapters/pi/prompts/factory-build.md"
+expect_fail "(v) OpenCode leakage in the Pi adapter is caught" "banned reference" "$fixture"
+
+# --- (w) Pi prompt forgets to mention .worktrees/
+printf 'test-check-sync: (w) Pi prompt missing .worktrees/ fails\n'
+fixture="$(make_fixture)"
+python3 - "$fixture/adapters/pi/prompts/factory-build.md" <<'FIXTURE_PY'
+import sys
+p = sys.argv[1]
+s = open(p).read().replace(".worktrees/", "the worktrees folder")
+open(p, "w").write(s)
+FIXTURE_PY
+expect_fail "(w) Pi prompt missing .worktrees/ is caught" "adapters/pi/prompts/factory-build.md must mention .worktrees/" "$fixture"
+
+# --- (x) Pi install.sh end-to-end: files land, then re-run is idempotent
+printf 'test-check-sync: (x) pi install.sh installs into a temp agent dir\n'
+fixture_pi_install="$FIX/pi-installed"
+rm -rf "$fixture_pi_install"
+if out="$(PI_CONFIG_DIR="$fixture_pi_install" bash "$REPO/adapters/pi/install.sh" 2>&1)"; then
+  missing=0
+  for f in agents/factory-implementer.md agents/factory-verifier.md agents/factory-review-quality.md agents/factory-review-tests.md agents/factory-review-requirements.md agents/factory-review-security.md agents/factory-resolver.md agents/factory-pr-opener.md agents/factory-builder.md prompts/factory-build.md prompts/factory-epic.md skills/factory-build/SKILL.md skills/factory-build/report-format.md skills/factory-build/plan-template.md extensions/factory.ts; do
+    if [ ! -f "$fixture_pi_install/$f" ]; then printf '  missing installed file: %s\n' "$f"; missing=1; fi
+  done
+  if [ "$missing" -eq 0 ] && cmp -s "$REPO/core/factory/report-format.md" "$fixture_pi_install/skills/factory-build/report-format.md" && cmp -s "$REPO/core/factory/plan-template.md" "$fixture_pi_install/skills/factory-build/plan-template.md"; then
+    second="$(PI_CONFIG_DIR="$fixture_pi_install" bash "$REPO/adapters/pi/install.sh" 2>&1)"
+    if [ $? -eq 0 ] && printf '%s' "$second" | grep -qF "unchanged:"; then
+      pass "(x) pi install.sh installs into a temp agent dir (and is idempotent)"
+    else
+      fail "(x) pi install.sh re-run was not a clean unchanged-pass: $second"
+    fi
+  else
+    fail "(x) pi install.sh did not install the expected files or content"
+  fi
+else
+  fail "(x) pi install.sh exited nonzero on a clean temp dir: $out"
 fi
 
 printf '\ntest-check-sync: %d assertion failure(s)\n' "$failures"
