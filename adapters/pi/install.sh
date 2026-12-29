@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the factory adapter into the Pi agent directory.
+# Install the Pi adapter (factory agents/prompts/extension and every skill
+# under skills/) into the Pi agent directory.
 # Idempotent: existing files that are byte-identical are reported as unchanged;
 # files that differ are skipped and reported, never silently overwritten.
 #
@@ -39,10 +40,9 @@ PARENT="$(dirname -- "$DEST")"
 
 AGENTS_DIR="$DEST/agents"
 PROMPTS_DIR="$DEST/prompts"
-SKILL_DIR="$DEST/skills/factory-build"
 EXTENSIONS_DIR="$DEST/extensions"
 
-mkdir -p "$AGENTS_DIR" "$PROMPTS_DIR" "$SKILL_DIR" "$EXTENSIONS_DIR"
+mkdir -p "$AGENTS_DIR" "$PROMPTS_DIR" "$EXTENSIONS_DIR"
 
 # --- copy with warn-and-skip ---------------------------------------------------
 # copy_file: 0 installed, 2 unchanged (identical), 1 skipped (differs).
@@ -81,15 +81,21 @@ for f in "$ADAPTER_DIR"/prompts/*.md; do
   copy_file "$f" "$PROMPTS_DIR/$(basename -- "$f")" "prompts/$(basename -- "$f")" || true
 done
 
-for f in "$ADAPTER_DIR"/skills/factory-build/*; do
-  [ -e "$f" ] || continue
-  copy_file "$f" "$SKILL_DIR/$(basename -- "$f")" "skills/factory-build/$(basename -- "$f")" || true
+for skill_dir in "$ADAPTER_DIR"/skills/*/; do
+  [ -d "$skill_dir" ] || continue
+  skill_name="$(basename -- "$skill_dir")"
+  skill_dest="$DEST/skills/$skill_name"
+  mkdir -p "$skill_dest"
+  for f in "$skill_dir"*; do
+    [ -e "$f" ] || continue
+    copy_file "$f" "$skill_dest/$(basename -- "$f")" "skills/$skill_name/$(basename -- "$f")" || true
+  done
 done
 
 copy_file "$ADAPTER_DIR/extensions/factory.ts" "$EXTENSIONS_DIR/factory.ts" "extensions/factory.ts" || true
 
 # --- report --------------------------------------------------------------------
-printf 'Installed the factory adapter into %s:\n' "$DEST"
+printf 'Installed the Pi adapter into %s:\n' "$DEST"
 for p in "${installed[@]}"; do
   printf '  installed: %s\n' "$p"
 done
@@ -108,4 +114,4 @@ if [ "${#kept[@]}" -gt 0 ]; then
 fi
 
 echo
-echo "Restart pi (or run /reload) to pick up the new agents, prompts, skill and extension."
+echo "Restart pi (or run /reload) to pick up the new agents, prompts, skills and extension."

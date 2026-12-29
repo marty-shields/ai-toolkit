@@ -1,0 +1,50 @@
+---
+name: plan
+description: Turn a prompt or idea into an implementation plan markdown file. Use when the user asks for a plan, wants to spec out a feature/change/bug fix before building, or mentions planning. Never assumes anything: grills the user with questions first, then researches, then writes a self-contained plan file other agents can execute.
+---
+
+# Plan
+
+Produce a `plan.md` (or `<slug>-plan.md`) from a user prompt. The plan must be self-contained: an agent reading only the plan file and the repo should be able to execute it without asking the user anything.
+
+Three phases, in order. Never skip a phase, never merge them.
+
+## Phase 1 — Grill (no assumptions, ever)
+
+The prompt is a seed, not a spec. Assume nothing. Before writing anything, interrogate the user until the request is unambiguous.
+
+Rules:
+- Ask questions in rounds directly in the conversation: 3–6 questions per round, each with concrete options where possible. Round order: broadest/most decision-shaping first.
+- In a headless run there is no user to answer: stop and say that planning needs an interactive session. Never guess answers and never write the plan.
+- Keep grilling until EVERY one of these is settled with an explicit user answer:
+  1. **Goal & why** — the problem being solved, who it is for, what success looks like.
+  2. **Scope** — exactly what is in, what is explicitly out (non-goals).
+  3. **Behavior** — concrete user-visible behavior in normal, empty, and error states; edge cases.
+  4. **Constraints** — tech choices, compatibility, performance, style/existing patterns to follow.
+  5. **Interfaces** — APIs, files, components, commands touched or created; naming preferences.
+  6. **Data & integrations** — inputs/outputs, persistence, external services, migration concerns.
+  7. **Testing & done** — how each requirement will be verified; what "done" observably means.
+- Do not accept "you decide" silently. If the user delegates a decision, state the choice and its trade-off back to them for confirmation before recording it.
+- Keep a running list of **decided items** (with the user's answer) and **open questions**. An open question may not survive past Phase 1: either resolve it with the user, or record it in the plan's Open Questions with a recommended default the executor may follow without asking.
+- End Phase 1 by restating your full understanding in a short summary and asking the user to confirm or correct it. Only proceed when they confirm.
+
+## Phase 2 — Research
+
+With the understanding confirmed, research before writing the plan:
+- Explore the repo: relevant code, existing patterns, conventions, tests, config. Verify claims by reading files, not by guessing.
+- Web search only for external facts (library APIs, current best practice) the repo can't answer.
+- Record findings as facts with **file paths and symbols** so the executor doesn't redo the discovery. Note anything already true in the code that the plan must build on ("don't redo" items).
+- If research contradicts a decided item (e.g. the user's assumed approach is impossible or already exists), stop and grill again on that point.
+
+## Phase 3 — Write the plan
+
+1. Decide the location: ask the user if unclear; otherwise default to `docs/plans/<slug>-plan.md` in the repo (create the directory). Never write into `node_modules`, build output, or similar.
+2. Write the plan following `plan-template.md` in this skill's directory. Read it and fill every section; delete sections that genuinely don't apply (e.g. bug reproduction for a feature) rather than leaving placeholders.
+3. Requirements must be testable and numbered — the executor checks each one. The Seams table agrees where each requirement is tested, before coding.
+4. Self-check before finishing: re-read the plan against the decided-items list. If anything in the plan is not backed by a user answer, a repo fact, or an Open Question with a default, fix it or grill again.
+5. Hand back: tell the user the plan file's absolute path and a 3–5 line summary. Do not start implementing unless asked.
+
+## Style
+
+- Plans are for machines and tired humans: short sentences, concrete nouns, file paths over prose, no filler.
+- Every decision in the plan traces to a user answer or a verified fact. If it traces to neither, it doesn't belong in the plan.
