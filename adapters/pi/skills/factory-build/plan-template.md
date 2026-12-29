@@ -1,0 +1,1 @@
+../../../../core/factory/plan-template.md

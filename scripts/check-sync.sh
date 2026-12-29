@@ -4,17 +4,21 @@
 # Fails (exit 1, with a clear message for every failed check) when:
 #   1. core/factory/report-format.md differs from plugins/factory/skills/build/report-format.md
 #   2. core/factory/plan-template.md differs from plugins/factory/skills/build/plan-template.md
-#   3. the adapter is missing any of the 8 stage agents or its report-format.md, and
-#      each adapter agent's body (after its YAML frontmatter) is byte-identical to
-#      core/factory/agents/<name>.body.md
-#   4. the guard patterns in plugins/factory/hooks/guard_slow_checks.py and
-#      adapters/opencode/plugins/factory-guard.js disagree with core/factory/policy/slow-checks.json
-#   5. any file under adapters/opencode/ carries a Claude-specific harness reference
-#      (and the build/epic commands must mention .worktrees/ and never .claude/worktrees/)
+#   3. an adapter (adapters/opencode/ or adapters/pi/) is missing any of the 8 stage
+#      agents or its report-format.md, and each adapter agent's body (after its YAML
+#      frontmatter) is byte-identical to core/factory/agents/<name>.body.md
+#   4. the guard patterns in plugins/factory/hooks/guard_slow_checks.py,
+#      adapters/opencode/plugins/factory-guard.js or adapters/pi/extensions/factory.ts
+#      disagree with core/factory/policy/slow-checks.json
+#   5. any file under adapters/opencode/ or adapters/pi/ carries a harness-specific
+#      reference (the Pi adapter additionally bans OpenCode/plugin references; and the
+#      build/epic commands must mention .worktrees/ and never .claude/worktrees/)
 #      — note: the two byte-identical templates (skills/factory-build/report-format.md and
 #      plan-template.md) are excluded from the tool-name bans, because they must stay
 #      byte-identical to the Claude plugin copies, which carry Claude phrasing in that one section
-#   6. the OpenCode plugin does not default-export an object with a non-empty stable id and a setup()
+#   6. the OpenCode plugin does not default-export an object with a non-empty stable id and a setup(),
+#      or the Pi extension does not default-export a function that registers the
+#      factory-subagent tool and carries the tool_call guard handler
 #   7. tools/usage-report.py is not marked Claude-only (docstring + README Tools section)
 #
 # Usage: bash scripts/check-sync.sh [REPO_ROOT]
@@ -68,6 +72,18 @@ if not report_format.exists():
 elif not report_format.read_text(encoding="utf-8").strip():
     fail("adapters/opencode/skills/factory-build/report-format.md is empty")
 
+for a in AGENTS:
+    f = ROOT / "adapters/pi/agents" / f"factory-{a}.md"
+    if not f.exists():
+        fail(f"adapters/pi/agents/factory-{a}.md is missing")
+if not (ROOT / "adapters/pi/agents" / "factory-builder.md").exists():
+    fail("adapters/pi/agents/factory-builder.md is missing")
+pi_report_format = ROOT / "adapters/pi/skills/factory-build/report-format.md"
+if not pi_report_format.exists():
+    fail("adapters/pi/skills/factory-build/report-format.md is missing")
+elif not pi_report_format.read_text(encoding="utf-8").strip():
+    fail("adapters/pi/skills/factory-build/report-format.md is empty")
+
 # --- check 3b: adapter agent bodies must match the neutral core bodies byte-for-byte
 for a in AGENTS:
     adapter = ROOT / "adapters/opencode/agents/factory" / f"{a}.md"
@@ -82,6 +98,21 @@ for a in AGENTS:
     body = text[m.end():]
     if body != core.read_text(encoding="utf-8", errors="strict"):
         fail(f"adapters/opencode/agents/factory/{a}.md body differs from core/factory/agents/{a}.body.md")
+
+# --- check 3b (Pi): same body parity for the Pi adapter's stage agents
+for a in AGENTS:
+    adapter = ROOT / "adapters/pi/agents" / f"factory-{a}.md"
+    core = ROOT / "core/factory/agents" / f"{a}.body.md"
+    if not adapter.exists() or not core.exists():
+        continue  # existence problems are already reported above
+    text = adapter.read_text(encoding="utf-8", errors="strict")
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n", text, re.S)
+    if not m:
+        fail(f"adapters/pi/agents/factory-{a}.md has no YAML frontmatter")
+        continue
+    body = text[m.end():]
+    if body != core.read_text(encoding="utf-8", errors="strict"):
+        fail(f"adapters/pi/agents/factory-{a}.md body differs from core/factory/agents/{a}.body.md")
 
 # --- check 4: guard pattern parity (fail safe)
 policy_path = ROOT / "core/factory/policy/slow-checks.json"
@@ -177,12 +208,12 @@ def extract_python_hook():
             "prefix": prefix}, None
 
 
-def extract_js_plugin():
-    src_path = ROOT / "adapters/opencode/plugins/factory-guard.js"
+def extract_js_like_plugin(rel):
+    src_path = ROOT / rel
     try:
         src = src_path.read_text(encoding="utf-8")
     except OSError as e:
-        return None, f"cannot read adapters/opencode/plugins/factory-guard.js: {e}"
+        return None, f"cannot read {rel}: {e}"
 
     def find_str_set(name):
         m = re.search(r"const\s+" + name + r"\s*=\s*new Set\(\[(.*?)\]\)", src, re.S)
@@ -240,10 +271,13 @@ if policy is not None:
     py_hook, py_err = extract_python_hook()
     if py_err:
         fail(f"check 4 (guard parity): {py_err}")
-    js_plugin, js_err = extract_js_plugin()
+    js_plugin, js_err = extract_js_like_plugin("adapters/opencode/plugins/factory-guard.js")
     if js_err:
         fail(f"check 4 (guard parity): {js_err}")
-    if py_hook and js_plugin:
+    pi_ext, pi_err = extract_js_like_plugin("adapters/pi/extensions/factory.ts")
+    if pi_err:
+        fail(f"check 4 (guard parity): {pi_err}")
+    if py_hook and js_plugin and pi_ext:
         policy_slow = sorted((p["pattern"], p["flags"]) for p in policy.get("slow", []))
         if norm_slow(py_hook["slow"]) != norm_slow(policy_slow):
             fail("check 4 (guard parity): SLOW patterns in plugins/factory/hooks/guard_slow_checks.py differ from the policy")
@@ -275,6 +309,18 @@ if policy is not None:
             fail("check 4 (guard parity): the guard hook's agent prefix is not in the policy's agent_prefixes")
         if js_plugin["prefix"] not in policy_prefixes_rule:
             fail("check 4 (guard parity): the plugin's agent prefix is not in the policy's agent_prefixes")
+        if norm_slow(pi_ext["slow"]) != norm_slow(policy_slow):
+            fail("check 4 (guard parity): SLOW patterns in adapters/pi/extensions/factory.ts differ from the policy")
+        if pi_ext["readers"] != policy_readers:
+            fail("check 4 (guard parity): READERS in adapters/pi/extensions/factory.ts differ from the policy")
+        if pi_ext["prefixes"] != policy_prefixes:
+            fail("check 4 (guard parity): PREFIXES in adapters/pi/extensions/factory.ts differ from the policy")
+        if pi_ext["not_a_run"] != policy_not:
+            fail("check 4 (guard parity): NOT_A_RUN in adapters/pi/extensions/factory.ts differs from the policy")
+        if norm_allowed_roles(pi_ext["allowed_roles"]) != norm_allowed_roles(policy_roles):
+            fail("check 4 (guard parity): allowed roles in the Pi extension differ from the policy")
+        if pi_ext["prefix"] not in policy_prefixes_rule:
+            fail("check 4 (guard parity): the Pi extension's agent prefix is not in the policy's agent_prefixes")
         if not (policy_prefixes_rule == {"factory:", "factory/"}):
             fail("check 4 (guard parity): the policy's agent_prefixes must be {\"factory:\", \"factory/\"}")
 
@@ -296,46 +342,52 @@ TOOL_BANS = ["Bash tool", "Bash", "Agent", "Skill", "Grep", "Glob", "NotebookEdi
 PINNED_TEMPLATES = {"skills/factory-build/report-format.md",
                     "skills/factory-build/plan-template.md"}
 
-adapter_dir = ROOT / "adapters/opencode"
-leaked = 0
-for p in sorted(adapter_dir.rglob("*")):
-    if p.is_symlink() or p.is_file():
-        try:
-            text = p.read_text(encoding="utf-8", errors="strict")
-        except OSError as e:
-            fail(f"check 5 (leakage): cannot read {p.relative_to(ROOT)}: {e}")
-            continue
-        rel = p.relative_to(adapter_dir).as_posix()
-        pinned = rel in PINNED_TEMPLATES
-        # whitelisted repo guidance filename
-        text_stripped = re.sub(r"CLAUDE\.md", "", text, flags=re.I)
-        reported = False
-        for banned in BANNED:
-            m = re.search(re.escape(banned), text_stripped, re.I)
-            if m:
-                line_no = text_stripped.count("\n", 0, m.start()) + 1
-                fail(f"check 5 (leakage): {p.relative_to(ROOT)}:{line_no} contains banned reference \"{banned}\"")
-                leaked += 1
-                reported = True
-                break
-        if reported or pinned:
-            continue  # one failure per file; pinned templates are exempt from tool-name bans
-        for banned in TOOL_BANS:
-            m = re.search(r"(?<![A-Za-z0-9_])" + re.escape(banned) + r"(?![A-Za-z0-9_])", text_stripped)
-            if m:
-                line_no = text_stripped.count("\n", 0, m.start()) + 1
-                fail(f"check 5 (leakage): {p.relative_to(ROOT)}:{line_no} contains banned reference \"{banned}\"")
-                leaked += 1
-                break
+# The Pi adapter additionally bans OpenCode/plugin references that would mean its
+# definitions leaked from the OpenCode adapter, or that Pi has no equivalent of.
+PI_BANNED = ["opencode", "~/.config/opencode", "OPENCODE_CONFIG_DIR", "Plugin.define",
+             "sessionID", "<background-result>", "question tool"]
+
+for adapter_rel, banned_list in (("adapters/opencode", BANNED),
+                                 ("adapters/pi", BANNED + PI_BANNED)):
+    adapter_dir = ROOT / adapter_rel
+    for p in sorted(adapter_dir.rglob("*")):
+        if p.is_symlink() or p.is_file():
+            try:
+                text = p.read_text(encoding="utf-8", errors="strict")
+            except OSError as e:
+                fail(f"check 5 (leakage): cannot read {p.relative_to(ROOT)}: {e}")
+                continue
+            rel = p.relative_to(adapter_dir).as_posix()
+            pinned = rel in PINNED_TEMPLATES
+            # whitelisted repo guidance filename
+            text_stripped = re.sub(r"CLAUDE\.md", "", text, flags=re.I)
+            reported = False
+            for banned in banned_list:
+                m = re.search(re.escape(banned), text_stripped, re.I)
+                if m:
+                    line_no = text_stripped.count("\n", 0, m.start()) + 1
+                    fail(f"check 5 (leakage): {p.relative_to(ROOT)}:{line_no} contains banned reference \"{banned}\"")
+                    reported = True
+                    break
+            if reported or pinned:
+                continue  # one failure per file; pinned templates are exempt from tool-name bans
+            for banned in TOOL_BANS:
+                m = re.search(r"(?<![A-Za-z0-9_])" + re.escape(banned) + r"(?![A-Za-z0-9_])", text_stripped)
+                if m:
+                    line_no = text_stripped.count("\n", 0, m.start()) + 1
+                    fail(f"check 5 (leakage): {p.relative_to(ROOT)}:{line_no} contains banned reference \"{banned}\"")
+                    break
 
 for cmd_name in ("factory-build.md", "factory-epic.md"):
-    cmd = ROOT / "adapters/opencode/commands" / cmd_name
-    if cmd.exists():
-        text = cmd.read_text(encoding="utf-8")
-        if ".worktrees/" not in text:
-            fail(f"check 5 (leakage): adapters/opencode/commands/{cmd_name} must mention .worktrees/")
-        if ".claude/worktrees/" in text:
-            fail(f"check 5 (leakage): adapters/opencode/commands/{cmd_name} must not mention .claude/worktrees/")
+    for cmd in (ROOT / "adapters/opencode/commands" / cmd_name,
+                ROOT / "adapters/pi/prompts" / cmd_name):
+        if cmd.exists():
+            text = cmd.read_text(encoding="utf-8")
+            rel = cmd.relative_to(ROOT).as_posix()
+            if ".worktrees/" not in text:
+                fail(f"check 5 (leakage): {rel} must mention .worktrees/")
+            if ".claude/worktrees/" in text:
+                fail(f"check 5 (leakage): {rel} must not mention .claude/worktrees/")
 
 # --- check 6: plugin contract
 js = ROOT / "adapters/opencode/plugins/factory-guard.js"
@@ -354,6 +406,18 @@ else:
     if not has_setup and not has_define:
         fail("check 6 (plugin contract): the plugin must carry a setup() function or Plugin.define")
 
+ext = ROOT / "adapters/pi/extensions/factory.ts"
+if not ext.exists():
+    fail("check 6 (extension contract): adapters/pi/extensions/factory.ts is missing")
+else:
+    src = read_text("adapters/pi/extensions/factory.ts")
+    if not re.search(r"export\s+default\s+function", src):
+        fail("check 6 (extension contract): the Pi extension must default-export a function")
+    if "pi.registerTool(" not in src:
+        fail("check 6 (extension contract): the Pi extension must register the factory-subagent tool")
+    if not re.search(r"pi\.on\(\s*[\"']tool_call[\"']", src):
+        fail("check 6 (extension contract): the Pi extension must carry the tool_call guard handler")
+
 # --- check 7: usage-report marked Claude-only
 report = ROOT / "tools/usage-report.py"
 if not report.exists():
@@ -362,8 +426,8 @@ else:
     text = report.read_text(encoding="utf-8", errors="strict")
     m = re.search(r"\"\"\"(.*?)\"\"\"", text, re.S)
     docstring = m.group(1) if m else ""
-    if "Claude-only: no OpenCode equivalent" not in docstring:
-        fail("check 7 (Claude-only tooling): tools/usage-report.py docstring must carry the line \"Claude-only: no OpenCode equivalent.\"")
+    if "Claude-only: no OpenCode or Pi equivalent" not in docstring:
+        fail("check 7 (Claude-only tooling): tools/usage-report.py docstring must carry the line \"Claude-only: no OpenCode or Pi equivalent.\"")
 readme = ROOT / "README.md"
 if not readme.exists():
     fail("check 7 (Claude-only tooling): README.md is missing")
