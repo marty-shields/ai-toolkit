@@ -4,6 +4,7 @@
 # Fails (exit 1, with a clear message for every failed check) when:
 #   1. core/factory/report-format.md differs from plugins/factory/skills/build/report-format.md
 #   2. core/factory/plan-template.md differs from plugins/factory/skills/build/plan-template.md
+#   2b. core/plan/plan-template.md differs from plugins/factory/skills/plan/plan-template.md
 #   3. an adapter (adapters/opencode/ or adapters/pi/) is missing any of the 8 stage
 #      agents or its report-format.md, and each adapter agent's body (after its YAML
 #      frontmatter) is byte-identical to core/factory/agents/<name>.body.md
@@ -58,6 +59,20 @@ for name in ("report-format.md", "plan-template.md"):
             fail(f"core/factory/{name} differs from plugins/factory/skills/build/{name} (must be byte-identical)")
     except OSError as e:
         fail(f"cannot read the {name} pair: {e}")
+
+# --- check 2b: the plan skill's template is shared between core and the Claude plugin
+core_plan = ROOT / "core/plan/plan-template.md"
+claude_plan = ROOT / "plugins/factory/skills/plan/plan-template.md"
+if not core_plan.exists():
+    fail("core/plan/plan-template.md is missing")
+elif not claude_plan.exists():
+    fail("plugins/factory/skills/plan/plan-template.md is missing")
+else:
+    try:
+        if core_plan.read_bytes() != claude_plan.read_bytes():
+            fail("core/plan/plan-template.md differs from plugins/factory/skills/plan/plan-template.md (must be byte-identical)")
+    except OSError as e:
+        fail(f"cannot read the plan skill template pair: {e}")
 
 # --- check 3: adapter completeness + body parity
 AGENTS = ["implementer", "verifier", "review-quality", "review-tests",

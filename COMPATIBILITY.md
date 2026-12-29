@@ -2,7 +2,7 @@
 
 The factory is a harness-neutral flow: the core (`core/factory/`) holds the shared report format, the plan template, the 8 stage bodies, the build/epic workflows and the guard policy, and each harness adapter (`adapters/opencode/`, `adapters/pi/`, and the Claude plugin at `plugins/factory/`) renders and enforces its own definitions. Everything the core specifies is identical across harnesses; everything harness-specific is in the adapter.
 
-The `plan` skill (grill the user → research → write a self-contained plan file) is not part of the factory: it lives in each adapter's `skills/plan/`, its template is the single shared `core/plan/plan-template.md` (symlinked by both adapters), and only the question mechanics in each `SKILL.md` are harness-specific (OpenCode has a question tool; Pi asks directly in the conversation and stops in headless runs).
+The `plan` skill (grill the user → research → write a self-contained plan file) is not part of the factory and lives in all three harnesses: `adapters/opencode/skills/plan/`, `adapters/pi/skills/plan/`, and the plugin's `skills/plan/` (`/factory:plan`). Its template is the single shared `core/plan/plan-template.md` — symlinked by both adapters and a byte-identical real copy in the plugin, which `scripts/check-sync.sh` enforces. Only the question mechanics in each `SKILL.md` are harness-specific: OpenCode has a question tool, Claude has `AskUserQuestion`, Pi asks directly in the conversation; the Claude and Pi variants stop in headless runs instead of guessing.
 
 ## OpenCode
 - **Agent definition**: `adapters/opencode/agents/factory/*.md` — frontmatter `description`, `mode: subagent`, permissions deny `subagent` for all, deny `edit` for read-only stages (review-*, resolver, verifier, pr-opener). Body is the neutral core body.
@@ -16,7 +16,7 @@ The `plan` skill (grill the user → research → write a self-contained plan fi
 
 ## Claude
 - **Agent definition**: `plugins/factory/agents/*.md` — Claude agent files with frontmatter (`description`, `tools:`, `model:`) and Claude-flavored bodies.
-- **Command/skill invocation**: the `/factory:build` and `/factory:epic` built-in slash commands of the plugin.
+- **Command/skill invocation**: the `/factory:build`, `/factory:epic` and `/factory:plan` built-in slash commands of the plugin.
 - **Subagent launch/resume**: the Skill tool / built-in Agent tooling of the plugin (parallel reviewers, reused stage sessions).
 - **Question/ask**: the built-in question-asking tool.
 - **Shell backgrounding**: the Bash tool's background option.
