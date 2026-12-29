@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the factory adapter into the OpenCode config directory.
+# Install the OpenCode adapter (factory agents/commands/guard and every skill
+# under skills/) into the OpenCode config directory.
 # Idempotent: existing files that are byte-identical are reported as unchanged;
 # files that differ are skipped and reported, never silently overwritten.
 #
@@ -35,10 +36,9 @@ PARENT="$(dirname -- "$DEST")"
 
 AGENTS_DIR="$DEST/agents/factory"
 COMMANDS_DIR="$DEST/commands"
-SKILL_DIR="$DEST/skills/factory-build"
 PLUGINS_DIR="$DEST/plugins"
 
-mkdir -p "$AGENTS_DIR" "$COMMANDS_DIR" "$SKILL_DIR" "$PLUGINS_DIR"
+mkdir -p "$AGENTS_DIR" "$COMMANDS_DIR" "$PLUGINS_DIR"
 
 # --- copy with warn-and-skip ---------------------------------------------------
 # copy_file: 0 installed, 2 unchanged (identical), 1 skipped (differs).
@@ -77,15 +77,21 @@ for f in "$ADAPTER_DIR"/commands/*.md; do
   copy_file "$f" "$COMMANDS_DIR/$(basename -- "$f")" "commands/$(basename -- "$f")" || true
 done
 
-for f in "$ADAPTER_DIR"/skills/factory-build/*; do
-  [ -e "$f" ] || continue
-  copy_file "$f" "$SKILL_DIR/$(basename -- "$f")" "skills/factory-build/$(basename -- "$f")" || true
+for skill_dir in "$ADAPTER_DIR"/skills/*/; do
+  [ -d "$skill_dir" ] || continue
+  skill_name="$(basename -- "$skill_dir")"
+  skill_dest="$DEST/skills/$skill_name"
+  mkdir -p "$skill_dest"
+  for f in "$skill_dir"*; do
+    [ -e "$f" ] || continue
+    copy_file "$f" "$skill_dest/$(basename -- "$f")" "skills/$skill_name/$(basename -- "$f")" || true
+  done
 done
 
 copy_file "$ADAPTER_DIR/plugins/factory-guard.js" "$PLUGINS_DIR/factory-guard.js" "plugins/factory-guard.js" || true
 
 # --- report --------------------------------------------------------------------
-printf 'Installed the factory adapter into %s:\n' "$DEST"
+printf 'Installed the OpenCode adapter into %s:\n' "$DEST"
 for p in "${installed[@]}"; do
   printf '  installed: %s\n' "$p"
 done

@@ -10,7 +10,7 @@ The factory is a harness-neutral flow: the core (`core/factory/`) holds the shar
 - **Shell backgrounding**: the shell tool's background option.
 - **Hook/guard mechanism**: `plugins/factory-guard.js` — OpenCode plugin with `id: "factory-guard"` and `setup(ctx)`, denying E2E/emulator shell commands for factory worker agents except `factory/verifier`. Fails open on error; self-contained (embedded patterns, not read from the policy at runtime).
 - **Model selection**: whatever the user has configured in the OpenCode config (no model pinning in the adapter).
-- **Install location**: `~/.config/opencode/` — `agents/factory/*.md`, `commands/factory-*.md`, `skills/factory-build/` (SKILL.md + real report-format.md/plan-template.md, dereferenced from symlinks), `plugins/factory-guard.js`. Installed via `adapters/opencode/install.sh`.
+- **Install location**: `~/.config/opencode/` — `agents/factory/*.md`, `commands/factory-*.md`, `skills/factory-build/` (SKILL.md + real report-format.md/plan-template.md, dereferenced from symlinks), `skills/plan/` (the standalone plan skill: SKILL.md + plan-template.md), `plugins/factory-guard.js`. Installed via `adapters/opencode/install.sh`, which installs every skill directory under `adapters/opencode/skills/`.
 
 ## Claude
 - **Agent definition**: `plugins/factory/agents/*.md` — Claude agent files with frontmatter (`description`, `tools:`, `model:`) and Claude-flavored bodies.
