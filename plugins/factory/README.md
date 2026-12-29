@@ -1,10 +1,10 @@
 # factory
 
-A small pipeline that turns a plan file into a pull request. You plan with Claude until the plan is good, run `/factory:build <plan-file>`, and come back to a PR with its open items in the description and a round of questions waiting for you.
+A small pipeline that turns a plan file into a pull request. Run `/factory:plan <prompt>` and it grills you until the ask is unambiguous, researches the repo, and writes the plan file for you (or write your own); then run `/factory:build <plan-file>` and come back to a PR with its open items in the description and a round of questions waiting for you.
 
 ## Use it in a repo
 1. Install the plugin: `/plugin marketplace add marty-shields/ai-toolkit`, then `/plugin install factory@ai-toolkit`.
-2. Write a plan (`skills/build/plan-template.md` is a skeleton).
+2. Get a plan: run `/factory:plan <prompt>`, or write one yourself.
 3. Run `/factory:build path/to/plan.md`. Add run notes after the path to override a default, for example `/factory:build plan.md open as a draft`.
 
 No setup file is needed in the repo. The builder reads the repo's own guidance files (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`), build files, CI workflows and PR template once, and passes a short "repo facts" block to every agent. Anything it cannot find is marked `unknown` and goes on the question list; it never invents a command. The more a repo's `AGENTS.md` or `CLAUDE.md` says about how to build, test and ship, the better the run.
@@ -27,6 +27,7 @@ Each review runs once, and their findings go to one combined fix pass. Anything 
 ## Parts
 | File | Job | Model |
 |---|---|---|
+| `skills/plan/SKILL.md` | The planner (`/factory:plan`): grills the user with question rounds, researches the repo, writes the plan file | your session |
 | `skills/build/SKILL.md` | The builder: discovers the repo, runs the stages, holds the question list | your session |
 | `skills/build/report-format.md` | The short report every agent returns | n/a |
 | `agents/implementer.md` | Code and tests, with a self-check against the reviewers' lists; also applies review fixes | sonnet |

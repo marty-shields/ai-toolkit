@@ -27,6 +27,8 @@
 #   (v) the Pi adapter leaks an OpenCode reference          -> fail
 #   (w) a Pi prompt forgets to mention .worktrees/          -> fail
 #   (x) the Pi install.sh installs into a temp agent dir    -> pass (and idempotent)
+#   (y) core/plan/plan-template.md drifts from the plugin
+#       copy                                                 -> fail
 #
 # Exits nonzero if any assertion fails. Usage: bash scripts/test-check-sync.sh
 set -uo pipefail
@@ -207,10 +209,10 @@ fixture_install="$FIX/installed"
 rm -rf "$fixture_install"
 if out="$(OPENCODE_CONFIG_DIR="$fixture_install" bash "$REPO/adapters/opencode/install.sh" 2>&1)"; then
   missing=0
-  for f in agents/factory/implementer.md agents/factory/verifier.md agents/factory/review-quality.md agents/factory/review-tests.md agents/factory/review-requirements.md agents/factory/review-security.md agents/factory/resolver.md agents/factory/pr-opener.md commands/factory-build.md commands/factory-epic.md skills/factory-build/SKILL.md skills/factory-build/report-format.md skills/factory-build/plan-template.md plugins/factory-guard.js; do
+  for f in agents/factory/implementer.md agents/factory/verifier.md agents/factory/review-quality.md agents/factory/review-tests.md agents/factory/review-requirements.md agents/factory/review-security.md agents/factory/resolver.md agents/factory/pr-opener.md commands/factory-build.md commands/factory-epic.md skills/factory-build/SKILL.md skills/factory-build/report-format.md skills/factory-build/plan-template.md skills/plan/SKILL.md skills/plan/plan-template.md plugins/factory-guard.js; do
     if [ ! -f "$fixture_install/$f" ]; then printf '  missing installed file: %s\n' "$f"; missing=1; fi
   done
-  if [ "$missing" -eq 0 ] && cmp -s "$REPO/core/factory/report-format.md" "$fixture_install/skills/factory-build/report-format.md" && cmp -s "$REPO/core/factory/plan-template.md" "$fixture_install/skills/factory-build/plan-template.md"; then
+  if [ "$missing" -eq 0 ] && cmp -s "$REPO/core/factory/report-format.md" "$fixture_install/skills/factory-build/report-format.md" && cmp -s "$REPO/core/factory/plan-template.md" "$fixture_install/skills/factory-build/plan-template.md" && cmp -s "$REPO/core/plan/plan-template.md" "$fixture_install/skills/plan/plan-template.md"; then
     second="$(OPENCODE_CONFIG_DIR="$fixture_install" bash "$REPO/adapters/opencode/install.sh" 2>&1)"
     if [ $? -eq 0 ] && printf '%s' "$second" | grep -qF "unchanged:"; then
       pass "(q) install.sh installs into a temp config dir (and is idempotent)"
@@ -271,10 +273,10 @@ fixture_pi_install="$FIX/pi-installed"
 rm -rf "$fixture_pi_install"
 if out="$(PI_CONFIG_DIR="$fixture_pi_install" bash "$REPO/adapters/pi/install.sh" 2>&1)"; then
   missing=0
-  for f in agents/factory-implementer.md agents/factory-verifier.md agents/factory-review-quality.md agents/factory-review-tests.md agents/factory-review-requirements.md agents/factory-review-security.md agents/factory-resolver.md agents/factory-pr-opener.md agents/factory-builder.md prompts/factory-build.md prompts/factory-epic.md skills/factory-build/SKILL.md skills/factory-build/report-format.md skills/factory-build/plan-template.md extensions/factory.ts; do
+  for f in agents/factory-implementer.md agents/factory-verifier.md agents/factory-review-quality.md agents/factory-review-tests.md agents/factory-review-requirements.md agents/factory-review-security.md agents/factory-resolver.md agents/factory-pr-opener.md agents/factory-builder.md prompts/factory-build.md prompts/factory-epic.md skills/factory-build/SKILL.md skills/factory-build/report-format.md skills/factory-build/plan-template.md skills/plan/SKILL.md skills/plan/plan-template.md extensions/factory.ts; do
     if [ ! -f "$fixture_pi_install/$f" ]; then printf '  missing installed file: %s\n' "$f"; missing=1; fi
   done
-  if [ "$missing" -eq 0 ] && cmp -s "$REPO/core/factory/report-format.md" "$fixture_pi_install/skills/factory-build/report-format.md" && cmp -s "$REPO/core/factory/plan-template.md" "$fixture_pi_install/skills/factory-build/plan-template.md"; then
+  if [ "$missing" -eq 0 ] && cmp -s "$REPO/core/factory/report-format.md" "$fixture_pi_install/skills/factory-build/report-format.md" && cmp -s "$REPO/core/factory/plan-template.md" "$fixture_pi_install/skills/factory-build/plan-template.md" && cmp -s "$REPO/core/plan/plan-template.md" "$fixture_pi_install/skills/plan/plan-template.md"; then
     second="$(PI_CONFIG_DIR="$fixture_pi_install" bash "$REPO/adapters/pi/install.sh" 2>&1)"
     if [ $? -eq 0 ] && printf '%s' "$second" | grep -qF "unchanged:"; then
       pass "(x) pi install.sh installs into a temp agent dir (and is idempotent)"
@@ -287,6 +289,12 @@ if out="$(PI_CONFIG_DIR="$fixture_pi_install" bash "$REPO/adapters/pi/install.sh
 else
   fail "(x) pi install.sh exited nonzero on a clean temp dir: $out"
 fi
+
+# --- (y) drifted core plan-skill template
+printf 'test-check-sync: (y) drifted core/plan plan-template fails\n'
+fixture="$(make_fixture)"
+printf '\n\ndrift\n' >> "$fixture/core/plan/plan-template.md"
+expect_fail "(y) drifted core/plan plan-template is caught" "core/plan/plan-template.md differs" "$fixture"
 
 printf '\ntest-check-sync: %d assertion failure(s)\n' "$failures"
 [ "$failures" -eq 0 ]
