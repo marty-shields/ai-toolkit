@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Turn a prompt or idea into an implementation plan markdown file. Use when the user asks for a plan, wants to spec out a feature/change/bug fix before building, or mentions planning. Never assumes anything: grills the user with questions first, then researches, then writes a self-contained plan file other agents can execute.
+description: "Turn a prompt or idea into an implementation plan markdown file. Use when the user asks for a plan, wants to spec out a feature/change/bug fix before building, or mentions planning. Never assumes anything: grills the user with questions first, then researches, then writes a self-contained plan file other agents can execute."
 ---
 
 # Plan
