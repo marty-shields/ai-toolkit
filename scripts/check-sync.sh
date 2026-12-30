@@ -13,7 +13,8 @@
 #      disagree with core/factory/policy/slow-checks.json
 #   5. any file under adapters/opencode/ or adapters/pi/ carries a harness-specific
 #      reference (the Pi adapter additionally bans OpenCode/plugin references; and the
-#      build/epic commands must mention .worktrees/ and never .claude/worktrees/)
+#      build/epic commands must mention .worktrees/ and never .claude/worktrees/;
+#      the Pi epic skill must exist and mention .worktrees/)
 #      — note: the two byte-identical templates (skills/factory-build/report-format.md and
 #      plan-template.md) are excluded from the tool-name bans, because they must stay
 #      byte-identical to the Claude plugin copies, which carry Claude phrasing in that one section
@@ -403,6 +404,14 @@ for cmd_name in ("factory-build.md", "factory-epic.md"):
                 fail(f"check 5 (leakage): {rel} must mention .worktrees/")
             if ".claude/worktrees/" in text:
                 fail(f"check 5 (leakage): {rel} must not mention .claude/worktrees/")
+
+# the Pi epic skill is the skill-form twin of the /factory-epic prompt: it must
+# exist and carry the worktree rule, like the entry-point commands
+pi_epic_skill = ROOT / "adapters/pi/skills/epic/SKILL.md"
+if not pi_epic_skill.exists():
+    fail("check 5 (leakage): adapters/pi/skills/epic/SKILL.md is missing")
+elif ".worktrees/" not in pi_epic_skill.read_text(encoding="utf-8"):
+    fail("check 5 (leakage): adapters/pi/skills/epic/SKILL.md must mention .worktrees/")
 
 # --- check 6: plugin contract
 js = ROOT / "adapters/opencode/plugins/factory-guard.js"
